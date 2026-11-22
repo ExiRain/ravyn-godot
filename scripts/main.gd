@@ -1,6 +1,6 @@
 extends Node2D
 
-const SCRIPT_VERSION = 2.5
+const SCRIPT_VERSION = 2.6
 
 # =========================================================
 # MODEL
@@ -238,6 +238,15 @@ func _handle_websocket():
 					eyes_node.set_tired(float(msg.split(":")[1]))
 					idle_node.set_tired(value)
 					ActionLog.add("tired", {"value": value})
+
+				# A sub or a follow: wide eyes before her thank-you. The PC has
+				# sent FACE:SURPRISED for them all along (services/audio_server.py
+				# send_face) and eyes.gd had prepare_surprised() waiting, but
+				# nothing here passed it on, so the face never showed (found
+				# 2026-11-22 by the combined graph's message check).
+				elif msg.begins_with("FACE:"):
+					if msg.substr(5) == "SURPRISED":
+						eyes_node.prepare_surprised()
 
 				# Ghost mode: SHOW:percent:fade_ms. Sent only with --ghost.
 				elif msg.begins_with("SHOW:"):

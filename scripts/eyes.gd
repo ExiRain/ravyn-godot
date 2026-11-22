@@ -364,10 +364,11 @@ func prepare_surprised():
 	face_override = true
 	ActionLog.add("face_override", {"name": "SURPRISED"})
 	set_expression(Expressions.SURPRISED)
-	# auto-revert after 2 seconds
+	# auto-revert after 2 seconds — to the face her mood and tiredness call
+	# for, not to neutral: MOOD for the line arrives while this is showing.
 	await get_tree().create_timer(2.0).timeout
 	face_override = false
-	set_expression(Expressions.NEUTRAL)
+	restore_face()
  
  
 func set_talking(value: bool):
