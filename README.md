@@ -56,8 +56,61 @@ from `addons/gd_cubism/bin/` (`gd_cubism.gdextension`).
 | `scripts/eyes.gd` | blinks, brows, expressions, eye colour, the mood/tired ceiling on how open her eyes are, the surprised face, weary lids |
 | `scripts/ears.gd` | ear jiggle, and the perk when she starts talking |
 | `scripts/action_log.gd` | `ActionLog`: a record of everything she does, sent to the PC |
-| `scripts/record_main.gd` | keyframed animations for `recording.tscn` |
+| `scripts/record_main.gd` | keyframed animations for `recording.tscn`: the alert clips, and the voiced lines and loop clips for the Short |
 | `live2d/ravyn-lynx/` | the model: `.moc3`, `.model3.json`, physics, display info, 4096 textures |
+
+**The recorder.** `recording.tscn` plays one animation per run, chosen by
+`animation` on the Main Node, and holds the final pose for the capture. The
+alert clips (`sub`, `follow`, `raid`, `donation`, `wake`) are silent and
+unchanged. The "What is Ravyn" Short is `seq1`, `seq2`, `seq4`, `seq5`, `seq6`
+— each plays a take from `voice/` and each one **resumes from the last frame of
+the one before**, so the whole Short is one unbroken performance cut into
+pieces. `seq6` lands exactly on `seq1`'s first frame, so it loops; the recorder
+checks that on run and warns if the two drift apart. There is no `seq3`: that
+passage is her voice over graph footage with Ravyn off screen.
+
+Key times are seconds, and `VOICE_AT` holds the second each take starts —
+`seq1` spends 5.6s waking up before she speaks, so its arc cannot just be
+stretched over the audio. The five clips run 15.22 + 7.92 + 10.64 + 7.44 +
+7.50 = 48.72s, and with `seq3`'s 7.84s of voice-only footage the Short is
+56.56s, inside the 58s target. Every clip is cut to its own take with a little
+tail, so re-rolling a line means retiming that sequence. The keys own her mouth before the voice comes in
+and again after it ends, which is how `seq1` sleeps with her mouth open and
+`seq6` settles back onto that same pose.
+
+**Her eyes, across the Short.** Two rules, both learned from watching it
+back. `rd` is never parked between 0 and 1: it drives `Part8` and
+`EyeTransition` together, so a slow ramp blends the red and the blue into a
+colour that is neither, and a partial value reads as a broken rig rather than
+a mood. It holds at 1.0 or 0.0 and flips inside a single key span — red while
+she sleeps in `seq1` and while she is menacing from `seq5` on, blue while she
+is awake and talking. And her eyelids do not act: `seq4` goes smug at 88%,
+opens to 100%, takes one beat at 115% and settles to a soft 80%, and `seq5`
+holds that 80% the whole way through, so the menace is carried by the brow and
+the colour instead of a squint. `seq6` picks that 80% up, which is also what
+makes the two clips butt together cleanly.
+
+Head turn is the other thing kept on a short leash. `hx` exists so `seq2` can
+glance at her own brain, but it peaks at 1.5 of a 30 range — 5%. The look is
+the eyeballs (`lx`); the head barely acknowledges it.
+
+**Her mouth, when recorded.** No PC is attached during a capture, so the
+amplitude reader from `main.gd` is ported into the recorder and the phoneme
+timeline comes from `<take>.json` instead of the `PHONEME:` stream. The viseme
+table is copied from `main.gd` verbatim, so the Short's mouth and the live
+stream's mouth are shaped by the same rules. The visemes pick the shape and the
+amplitude decides how far it opens; with no json it degrades to amplitude only,
+which looks flat. `ravyn-lynx-p` writes the json on its own `recordings`
+branch.
+
+For the Short set `vertical_frame` (1080x1920) and `background` on the Main
+Node — `green` for keying, or `transparent` to render a PNG sequence and skip
+keying altogether, which the project is already set up for
+(`viewport/transparent_background`). Both are scene-local, so the live avatar
+in `node_2d.tscn` is unaffected. `tail` quits after holding that long, so a
+Movie Maker file ends on its own. Two optional per-key channels exist for the
+Short: `el` (her left eye alone) and `hx` (head turn, for looking off at a
+graph).
 
 **Sleep.** Idle for a minute (two in a League game), she may doze off: 50% at
 the first check, +10% each minute after. A line wakes her before her voice
