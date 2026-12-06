@@ -19,7 +19,7 @@ offset_left = -4491.0
 offset_top = -2630.0
 offset_right = 4244.0
 offset_bottom = 2363.0
-color = Color(0, 1, 0, 1)
+color = Color(0, 0, 0, 1)
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=250650379]
 
@@ -35,7 +35,7 @@ Param7 = 0.0
 Param8 = 0.0
 Param9 = 0.0
 Param10 = -3.0543327
-Param11 = 2.3841858e-05
+Param11 = 2.6024933e-05
 Param13 = 0.0
 Param14 = 0.0
 Param15 = 0.0
