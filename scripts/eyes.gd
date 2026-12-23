@@ -50,6 +50,7 @@ var blink_timer   := 0.0
 var blink_next    := 0.0
 var blink_elapsed := 0.0
 var blinking      := false
+var blink_from    := 1.0      # where the lids were when this blink began
 
 const BLINK_CLOSE_TIME := 0.12
 const BLINK_HOLD_TIME  := 0.04
@@ -227,15 +228,16 @@ func _update_blink(delta: float):
 
 		if blink_elapsed < BLINK_CLOSE_TIME:
 			var t = blink_elapsed / BLINK_CLOSE_TIME
-			if eye_l_open: eye_l_open.value = lerp(eye_open_limit, 0.0, t)
-			if eye_r_open: eye_r_open.value = lerp(eye_open_limit, 0.0, t)
+			if eye_l_open: eye_l_open.value = lerp(blink_from, 0.0, t)
+			if eye_r_open: eye_r_open.value = lerp(blink_from, 0.0, t)
 
 		elif blink_elapsed < BLINK_CLOSE_TIME + BLINK_HOLD_TIME:
 			if eye_l_open: eye_l_open.value = 0.0
 			if eye_r_open: eye_r_open.value = 0.0
 
 		else:
-			var t = (blink_elapsed - BLINK_CLOSE_TIME - BLINK_HOLD_TIME) / BLINK_OPEN_TIME
+			# Capped: the last frame overshoots, and the lids rest where it leaves them.
+			var t = min((blink_elapsed - BLINK_CLOSE_TIME - BLINK_HOLD_TIME) / BLINK_OPEN_TIME, 1.0)
 			if eye_l_open: eye_l_open.value = lerp(0.0, eye_open_limit, t)
 			if eye_r_open: eye_r_open.value = lerp(0.0, eye_open_limit, t)
 
@@ -253,9 +255,14 @@ func _update_blink(delta: float):
 		if blink_timer >= blink_next:
 			# A wait this short is the second half of a double blink.
 			ActionLog.add("blink", {"double": blink_next < 0.5})
-			blink_timer   = 0.0
-			blink_elapsed = 0.0
-			blinking      = true
+			_start_blink()
+
+
+func _start_blink():
+	blink_timer   = 0.0
+	blink_elapsed = 0.0
+	blink_from    = eye_l_open.value if eye_l_open else eye_open_limit
+	blinking      = true
 
 
 func _schedule_blink():
@@ -324,6 +331,8 @@ func _schedule_eye_color():
 
 func set_mood(value: float):
 	mood = clamp(value, -1.0, 1.0)
+	if face_override:
+		return      # kept for restore_face(), when the surprise is over
 	if mood > 0.7:
 		set_expression(Expressions.SURPRISED)
 	elif mood < -0.7:
@@ -343,15 +352,26 @@ func restore_face():
 
 func set_tired(value: float):
 	tired = clamp(value, 0.0, 1.0)
-	if tired > 0.7:
+	if tired > 0.7 and not face_override:
 		set_expression(Expressions.SLEEPY)
 
 
 func set_expression(expr: Expressions):
-	if expr != current_expression:
+	var changed := expr != current_expression
+	var wide_changed := changed and (expr == Expressions.SURPRISED
+			or current_expression == Expressions.SURPRISED)
+	if changed:
 		ActionLog.add("expression", {"name": Expressions.keys()[expr]})
 	current_expression = expr
 	_update_ceiling()
+	# The lids only move during a blink, so wide eyes used to appear only if
+	# one happened to fall inside the surprise — fewer than half did — and then
+	# stayed wide after it. Blink into it and out of it — except while she
+	# sleeps or wakes, when sleep owns the lids.
+	var asleep: bool = idle_node != null and idle_node.sleep_eyes >= 0.0
+	if wide_changed and not blinking and not asleep:
+		ActionLog.add("blink", {"double": false})
+		_start_blink()
 
 
 func do_wink(left: bool = true):

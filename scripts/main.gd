@@ -1,6 +1,6 @@
 extends Node2D
 
-const SCRIPT_VERSION = 2.6
+const SCRIPT_VERSION = 2.7
 
 # =========================================================
 # MODEL
@@ -58,6 +58,7 @@ const STATE_TALKING_S := 0.5
 const STATE_IDLE_S    := 3.0
 var state_timer       := 0.0
 var was_playing       := false
+var playing_line      := ""      # the req_id of the audio in the player
 
 # She keeps her talking stance (eyes and head on him, no idle wandering, no
 # micro expressions) until her voice has actually finished. END only means
@@ -83,8 +84,8 @@ var sample_rate := 24000
 # =========================================================
 #
 # The PC sends SHOW:percent:fade_ms before START and after END when it is
-# started with --ghost, and sends nothing at all otherwise — so `ghost_mode`
-# stays false and none of this runs.
+# started with --ghost. Without it, only SHOW:100:0 once on connect, which
+# brings her back if the session before was a ghost one and left her hidden.
 #
 # Visibility follows the UTTERANCE, not the amplitude: alpha driven from MOUTH
 # would strobe, because speech hits zero between syllables several times a
@@ -204,6 +205,7 @@ func _handle_websocket():
 					talking         = true
 					receiving_audio = true
 					audio_buffer    = PackedByteArray()
+					audio_duration  = 0.0
 					mouth_frames    = 0
 					phoneme_timeline.clear()
 					ears_node.perk_up()
@@ -213,10 +215,14 @@ func _handle_websocket():
 					hold_talking_stance = false
 					ActionLog.add("talk_start")
 
-				elif msg == "END":
+				# An END whose START was missed (a reconnect mid-line) has no
+				# audio of its own: playing the buffer would repeat the line
+				# before it.
+				elif msg == "END" and receiving_audio:
 					talking         = false
 					receiving_audio = false
 					_prepare_audio()
+					audio_buffer = PackedByteArray()
 					# Released when her voice ends — see _update_talking_stance.
 					# Nothing to play (an empty line) releases her now.
 					hold_talking_stance = player.playing
@@ -306,12 +312,28 @@ func _handle_websocket():
 		if ws_connected:
 			ws_connected = false
 			ActionLog.add("disconnected")
+			_drop_unfinished_line()
 		reconnect_timer += get_process_delta_time()
 		if reconnect_timer >= reconnect_interval:
 			reconnect_timer = 0.0
 			print("Reconnect WebSocket...")
 			socket = WebSocketPeer.new()
 			socket.connect_to_url(ws_url)
+
+
+# The PC went away between START and END, so END will never come: without this
+# she keeps the talking stance, eyes locked on him, until a later line ends.
+func _drop_unfinished_line() -> void:
+	if not receiving_audio:
+		return
+	talking         = false
+	receiving_audio = false
+	audio_buffer    = PackedByteArray()
+	# The line before may still be playing; its end lets go of the stance.
+	hold_talking_stance = player.playing
+	ActionLog.line_id   = playing_line if player.playing else ""
+	if not hold_talking_stance:
+		idle_node.stop_talking()
 
 
 # =========================================================
@@ -322,12 +344,11 @@ func _set_visibility(target: float, seconds: float) -> void:
 	if avatar == null:
 		return
 
-	# The first SHOW is what turns ghost mode on. Before one arrives she is
-	# simply visible, which is what a stream without --ghost wants and what an
-	# older PC build gives.
+	# The first SHOW is what turns the fades on. Before one arrives she is
+	# simply visible, which is what an older PC build gives.
 	if not ghost_mode:
 		ghost_mode = true
-		print("Ghost mode on (the PC is sending SHOW)")
+		print("The PC controls her visibility (SHOW)")
 
 	fade_from     = avatar.modulate.a
 	fade_to       = clamp(target, 0.0, 1.0)
@@ -376,7 +397,9 @@ func _log_state(delta: float) -> void:
 	elif was_playing and not playing:
 		_log_state_now("state")
 		ActionLog.add("voice_end")
-		ActionLog.line_id = ""
+		# Not when the next line has already announced itself: that id is its.
+		if ActionLog.line_id == playing_line:
+			ActionLog.line_id = ""
 	was_playing = playing
 
 	state_timer += delta
@@ -435,6 +458,7 @@ func _prepare_audio():
 
 	player.stream = stream
 	player.play()
+	playing_line  = ActionLog.line_id
 
 
 # =========================================================

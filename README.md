@@ -51,7 +51,7 @@ from `addons/gd_cubism/bin/` (`gd_cubism.gdextension`).
 |---|---|
 | `node_2d.tscn` | the avatar — the main scene |
 | `recording.tscn` | an isolated animation recorder for Movie Maker capture (`record_main.gd`) |
-| `scripts/main.gd` | the WebSocket to the PC and every message handler; plays her audio, drives the mouth from `MOUTH:` and `PHONEME:`, ghost-mode fades |
+| `scripts/main.gd` | the WebSocket to the PC and every message handler; plays her audio, opens the mouth with the audio itself and shapes it from `PHONEME:` (`MOUTH:` is only counted, for the log), ghost-mode fades |
 | `scripts/idle.gd` | where she looks and how her head moves: two groups (USER_FOCUS — on the viewer, Z tilt only; WANDERING — full presets), mood and tiredness, micro expressions, sleep and waking |
 | `scripts/eyes.gd` | blinks, brows, expressions, eye colour, the mood/tired ceiling on how open her eyes are, the surprised face, weary lids |
 | `scripts/ears.gd` | ear jiggle, and the perk when she starts talking |
@@ -132,7 +132,7 @@ full table is in its `STATUS.md` §2):
 | `LINE:req_id` | which line this is — stamped on everything the action log records for it |
 | `MOOD:float`, `TIRED:float` | how she feels, before each line |
 | `FACE:SURPRISED` | wide eyes before her thank-you for a sub or a follow |
-| `SHOW:percent:fade_ms` | ghost mode only: fade in / out |
+| `SHOW:percent:fade_ms` | ghost mode: fade in / out. Without it, `SHOW:100:0` once on connect |
 | `START` … `END` | a line: binary WAV audio in between, `RATE:` with the first sentence, `MOUTH:` and `PHONEME:` per sentence |
 
 Every message added after the first ones is additive: an older avatar ignores
